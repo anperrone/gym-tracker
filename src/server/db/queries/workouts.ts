@@ -146,6 +146,7 @@ async function ownedPlanDayExercises(db: Db, userId: string, planDayId: string) 
       exerciseName: exercises.name,
       equipment: exercises.equipment,
       targetSets: planExercises.targetSets,
+      targetReps: planExercises.targetReps,
       targetWeight: planExercises.targetWeight,
     })
     .from(planExercises)
@@ -229,6 +230,20 @@ export async function startSession(
   return { created: true, detail };
 }
 
+/**
+ * Ripetizioni da pre-compilare dal target testuale della scheda: il numero iniziale
+ * ("8" → 8, "10-12" → 10, il minimo del range); null se non numerico (es. "max") o
+ * fuori dal limite accettato per le serie.
+ */
+function prefillReps(targetReps: string | null): number | null {
+  const match = targetReps?.match(/^\s*(\d+)/);
+  const reps = match ? Number(match[1]) : null;
+  return reps !== null && reps <= MAX_SET_REPS ? reps : null;
+}
+
+/** Stesso tetto della validazione delle serie (`reps` max 1000 in shared/schemas). */
+const MAX_SET_REPS = 1000;
+
 /** Insert che copiano gli esercizi del giorno di scheda nella sessione (snapshot). */
 async function prepopulateFromPlanDay(
   db: Db,
@@ -245,6 +260,7 @@ async function prepopulateFromPlanDay(
       sessionExerciseId: seId,
       setNumber: n + 1,
       weight: pe.targetWeight ?? null,
+      reps: prefillReps(pe.targetReps),
     })),
   );
   // Spezzate: una scheda reale supera facilmente i 100 parametri di D1 in una sola INSERT.
