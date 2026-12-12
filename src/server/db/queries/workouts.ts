@@ -10,6 +10,7 @@ import type {
   WorkoutSessionDetailDto,
   WorkoutSessionSummaryDto,
 } from '../../../shared/schemas';
+import { MAX_SET_REPS } from '../../../shared/schemas';
 import { chunkedInserts } from '../batch';
 import type { Db } from '../client';
 import {
@@ -241,9 +242,6 @@ function prefillReps(targetReps: string | null): number | null {
   return reps !== null && reps <= MAX_SET_REPS ? reps : null;
 }
 
-/** Stesso tetto della validazione delle serie (`reps` max 1000 in shared/schemas). */
-const MAX_SET_REPS = 1000;
-
 /** Insert che copiano gli esercizi del giorno di scheda nella sessione (snapshot). */
 async function prepopulateFromPlanDay(
   db: Db,
@@ -254,15 +252,16 @@ async function prepopulateFromPlanDay(
   const planExs = await ownedPlanDayExercises(db, userId, planDayId);
   const exRows = planExs.map((pe, i) => ({ seId: crypto.randomUUID(), pe, sortOrder: i }));
 
-  const setRows = exRows.flatMap(({ seId, pe }) =>
-    Array.from({ length: pe.targetSets ?? 0 }, (_, n) => ({
+  const setRows = exRows.flatMap(({ seId, pe }) => {
+    const reps = prefillReps(pe.targetReps);
+    return Array.from({ length: pe.targetSets ?? 0 }, (_, n) => ({
       id: crypto.randomUUID(),
       sessionExerciseId: seId,
       setNumber: n + 1,
       weight: pe.targetWeight ?? null,
-      reps: prefillReps(pe.targetReps),
-    })),
-  );
+      reps,
+    }));
+  });
   // Spezzate: una scheda reale supera facilmente i 100 parametri di D1 in una sola INSERT.
   return [
     ...chunkedInserts(

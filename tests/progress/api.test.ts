@@ -16,12 +16,12 @@ async function seedUserWithSession(): Promise<{ userId: string; cookie: string }
   return { userId, cookie: `session=${token}` };
 }
 
-/** Logga una sessione (data) con un esercizio e le serie [peso,reps]. */
+/** Logga una sessione (data) con un esercizio e le serie [peso,reps,completata?=true]. */
 async function logSession(
   userId: string,
   exerciseId: string,
   performedAt: Date,
-  sets: [number, number][],
+  sets: [number, number, boolean?][],
 ) {
   const db = createDb(env.DB);
   const sessionId = crypto.randomUUID();
@@ -35,12 +35,13 @@ async function logSession(
     equipment: 'barbell',
   });
   await db.insert(sessionSets).values(
-    sets.map(([weight, reps], i) => ({
+    sets.map(([weight, reps, completed = true], i) => ({
       id: crypto.randomUUID(),
       sessionExerciseId: seId,
       setNumber: i + 1,
       weight,
       reps,
+      completed,
     })),
   );
 }
@@ -114,6 +115,28 @@ describe('API progressi', () => {
       await app.request('/api/progress/exercises', { headers: { Cookie: cookie } }, env)
     ).json()) as ProgressExerciseDto[];
     expect(rows).toHaveLength(0);
+  });
+
+  it('ignora le serie non completate (es. pre-compilate dalla scheda e non svolte)', async () => {
+    const { userId, cookie } = await seedUserWithSession();
+    await logSession(userId, 'ex_squat', new Date('2026-01-01'), [
+      [60, 10],
+      [100, 10, false],
+    ]);
+    // Sessione con sole serie non completate: non conta.
+    await logSession(userId, 'ex_squat', new Date('2026-02-01'), [[90, 8, false]]);
+
+    const rows = (await (
+      await app.request('/api/progress/exercises', { headers: { Cookie: cookie } }, env)
+    ).json()) as ProgressExerciseDto[];
+    expect(rows[0].sessionCount).toBe(1);
+    expect(rows[0].bestWeight).toBe(60);
+
+    const points = (await (
+      await app.request('/api/progress/exercises/ex_squat', { headers: { Cookie: cookie } }, env)
+    ).json()) as ProgressPointDto[];
+    expect(points).toHaveLength(1);
+    expect(points[0].volume).toBe(600);
   });
 
   it('isola i progressi tra utenti', async () => {

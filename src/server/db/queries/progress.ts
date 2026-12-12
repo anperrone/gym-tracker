@@ -33,6 +33,8 @@ export async function listProgressExercises(
         isNotNull(sessionExercises.exerciseId),
         isNotNull(sessionSets.weight),
         isNotNull(sessionSets.reps),
+        // Solo serie svolte: le pre-compilate dalla scheda e non spuntate non contano.
+        eq(sessionSets.completed, true),
       ),
     )
     .groupBy(sessionExercises.exerciseId)
@@ -76,6 +78,8 @@ export async function getExerciseProgress(
         eq(sessionExercises.exerciseId, exerciseId),
         isNotNull(sessionSets.weight),
         isNotNull(sessionSets.reps),
+        // Solo serie svolte: le pre-compilate dalla scheda e non spuntate non contano.
+        eq(sessionSets.completed, true),
       ),
     )
     .groupBy(workoutSessions.id)
