@@ -149,6 +149,37 @@ describe('API allenamenti', () => {
     expect(detail.exercises[1].sets).toHaveLength(0);
   });
 
+  it('pre-popola le ripetizioni dal target (minimo del range, vuote se non numerico)', async () => {
+    const { userId, cookie } = await seedUserWithSession();
+    const db = createDb(env.DB);
+    const planId = crypto.randomUUID();
+    await db.insert(workoutPlans).values({ id: planId, userId, name: 'P' });
+    const dayId = crypto.randomUUID();
+    await db.insert(planDays).values({ id: dayId, planId, name: 'A' });
+    const targets = ['8', '10-12', 'max', null, '5000'];
+    await db.insert(planExercises).values(
+      targets.map((targetReps, i) => ({
+        id: crypto.randomUUID(),
+        planDayId: dayId,
+        exerciseId: 'ex_squat',
+        sortOrder: i,
+        targetSets: 2,
+        targetReps,
+      })),
+    );
+
+    const detail = (await (
+      await start(cookie, { clientId: crypto.randomUUID(), planDayId: dayId })
+    ).json()) as WorkoutSessionDetailDto;
+    expect(detail.exercises.map((e) => e.sets.map((s) => s.reps))).toEqual([
+      [8, 8],
+      [10, 10],
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
   it('pre-popola un giorno oltre il limite di 100 parametri D1 per query', async () => {
     const { userId, cookie } = await seedUserWithSession();
     const db = createDb(env.DB);

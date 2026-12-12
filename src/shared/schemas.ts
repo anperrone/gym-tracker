@@ -326,11 +326,14 @@ export type UpdateSessionInput = z.infer<typeof updateSessionSchema>;
 export const addSessionExerciseSchema = z.object({ exerciseId: z.string().min(1) });
 export type AddSessionExerciseInput = z.infer<typeof addSessionExerciseSchema>;
 
+/** Ripetizioni massime accettate per una serie (validazione e pre-compilazione dalla scheda). */
+export const MAX_SET_REPS = 1000;
+
 export const createSetSchema = z.object({
   // Id generato dal client: resta stabile tra UI ottimistica e server (niente id temporanei).
   id: z.uuid().optional(),
   weight: z.number().finite().min(0).max(10000).nullish(),
-  reps: z.number().int().min(0).max(1000).nullish(),
+  reps: z.number().int().min(0).max(MAX_SET_REPS).nullish(),
   notes: z.string().trim().max(500).nullish(),
   completed: z.boolean().optional(),
 });
@@ -338,7 +341,7 @@ export type CreateSetInput = z.infer<typeof createSetSchema>;
 
 export const updateSetSchema = z.object({
   weight: z.number().finite().min(0).max(10000).nullable().optional(),
-  reps: z.number().int().min(0).max(1000).nullable().optional(),
+  reps: z.number().int().min(0).max(MAX_SET_REPS).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
   completed: z.boolean().optional(),
 });

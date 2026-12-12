@@ -7,7 +7,7 @@ async function login(page: Page): Promise<void> {
   expect(res.ok()).toBeTruthy();
 }
 
-/** Registra via API una sessione con un esercizio e alcune serie. */
+/** Registra via API una sessione con un esercizio e alcune serie completate. */
 async function seedWorkout(page: Page): Promise<void> {
   const start = await page.request.post('/api/sessions', { data: { clientId: randomUUID() } });
   const session = (await start.json()) as { id: string };
@@ -21,7 +21,7 @@ async function seedWorkout(page: Page): Promise<void> {
     [90, 5],
   ]) {
     const res = await page.request.post(`/api/sessions/${session.id}/exercises/${seId}/sets`, {
-      data: { weight, reps },
+      data: { weight, reps, completed: true },
     });
     expect(res.ok()).toBeTruthy();
   }
